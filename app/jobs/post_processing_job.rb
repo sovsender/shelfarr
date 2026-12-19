@@ -607,14 +607,14 @@ class PostProcessingJob < ApplicationJob
     FileCopyService.snapshot_reference_root(root) if root
   end
 
-  def shared_download_roots(download)
+  def self.shared_download_roots(download_client)
     roots = [
       SettingsService.get(:download_local_path, default: "/downloads"),
       SettingsService.get(:download_remote_path),
-      download.download_client&.download_path
+      download_client&.download_path
     ].compact_blank
 
-    categories = category_path_variants(download.download_client&.category)
+    categories = category_path_variants(download_client&.category)
     return roots if categories.empty?
 
     roots + roots.flat_map { |root| categories.map { |category| File.join(root, category) } }
@@ -622,11 +622,19 @@ class PostProcessingJob < ApplicationJob
 
   # Deluge normalizes labels to lowercase while other clients preserve the
   # configured category casing. Include both forms so path checks match disk.
-  def category_path_variants(category)
+  def self.category_path_variants(category)
     return [] if category.blank?
 
     value = category.to_s
     [ value, value.downcase, value.strip, value.strip.downcase ].map(&:presence).compact.uniq
+  end
+
+  def shared_download_roots(download)
+    self.class.shared_download_roots(download.download_client)
+  end
+
+  def category_path_variants(category)
+    self.class.category_path_variants(category)
   end
 
   def canonical_path(path)
@@ -2292,6 +2300,10 @@ class PostProcessingJob < ApplicationJob
   # This handles different client configurations (with/without category, with/without
   # per-client download_path) without requiring a single "correct" configuration.
   def remap_download_path(path, download)
+    if download.manual_import?
+      return { path: path, authorized_roots: ManualImportService.import_roots(download.download_client) }
+    end
+
     if path.blank?
       refreshed = refresh_download_path_from_client(download)
       path = refreshed.to_s if refreshed.is_a?(String)

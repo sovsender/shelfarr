@@ -108,6 +108,7 @@ Rails.application.routes.draw do
     post "check_updates", to: "dashboard#check_updates"
     post "run_health_check", to: "dashboard#run_health_check"
     resources :users
+    resources :manual_imports, only: [ :index, :new, :create ]
     resources :uploads, only: [ :index, :new, :create, :show, :destroy ] do
       member do
         post :retry

@@ -30,7 +30,13 @@ class Download < ApplicationRecord
   after_update_commit :broadcast_request_show_refresh_later_if_needed
   after_destroy_commit :broadcast_request_show_refresh_later
 
+  MANUAL_IMPORT_TYPE = "manual_import"
+
   scope :active, -> { where(status: [ :queued, :downloading ]) }
+
+  def manual_import?
+    download_type == MANUAL_IMPORT_TYPE
+  end
 
   def active?
     queued? || downloading?
